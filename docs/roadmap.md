@@ -4,12 +4,11 @@ The order the backend gets built in. Each phase ships something usable on its ow
 
 ```mermaid
 flowchart LR
-  P0["0 · Foundation"] --> P1["1 · Leads + sign-in"]
-  P1 --> P2["2 · Google sync"]
-  P2 --> P3["3 · CRM sync"]
-  P3 --> P4["4 · Join + score"]
-  P4 --> P5["5 · Agents"]
-  P5 --> P6["6 · Learn"]
+  P0["0 · Foundation"] --> P1["1 · Google sign-in + GSC/GA4 sync"]
+  P1 --> P2["2 · CRM sync"]
+  P2 --> P3["3 · Join + score"]
+  P3 --> P4["4 · Agents"]
+  P4 --> P5["5 · Learn"]
 ```
 
 ## Phase 0 — Foundation ✅
@@ -21,28 +20,30 @@ flowchart LR
 - [x] `/health` and `/health/ready`
 - [x] Deploy API + Postgres to Railway, point `api.gtmind.in` at it
 
-## Phase 1 — Leads and sign-in
+## Phase 1 — Google sign-in + Search Console / GA4 sync
 
-- [ ] `leads` table + `POST /v1/webhooks/cal` with signature check → every Cal.com booking lands in the database
-- [ ] Sign in with Google (OpenID), session cookie, `GET /v1/me`, logout
-- [ ] Create an organization on first sign-in; `requireAuth` middleware
+One "Continue with Google" flow signs the user in **and** grants read-only Search Console and GA4 access.
+
+- [x] OAuth with PKCE + state, `openid email profile webmasters.readonly analytics.readonly`, offline access
+- [x] User, organization and connection created in one transaction on first sign-in; session cookie; `GET /v1/me`; logout
+- [x] Tokens encrypted with AES-256-GCM; automatic refresh; revoked tokens mark the connection as `error`
+- [x] Discover every verified Search Console site and GA4 property as a **source**
+- [x] pg-boss job queue inside the API process; one sync at a time per source; daily 05:00 UTC schedule
+- [x] 16-month backfill, then daily re-fetch of the days Google is still revising
+- [x] `gsc_page_daily`, `gsc_query_daily`, `ga4_landing_daily`, joined on normalized (host, path)
+- [x] `GET /v1/reports/pages`: search and traffic side by side per page
+- [x] Disconnect revokes at Google and deletes every synced row
+- [ ] Create the Google Cloud project + OAuth client, set Railway variables, first real sync
+- [ ] Start Google OAuth app verification (needed before anyone outside the test-user list can connect)
 - [ ] Rate limiting on auth routes
 
-**Done when:** a booking on the website shows up in `leads`, and a teammate can sign in.
+**Done when:** signing in with the gtmind Google account fills the tables with 16 months of gtmind.in data, and they refresh daily.
 
-## Phase 2 — Google sync
+## Later — Leads (optional)
 
-- [ ] Token encryption helper (`TOKEN_ENCRYPTION_KEY`)
-- [ ] Connect Google with `webmasters.readonly` + `analytics.readonly`
-- [ ] Worker process with pg-boss; hourly schedule per connection
-- [ ] `gsc_query_daily` and `ga4_page_daily` with 16 months of backfill
-- [ ] URL normalization helper, shared by every sync
-- [ ] Disconnect: revoke at Google, delete synced rows
-- [ ] Start Google OAuth app verification (needed before public launch)
+- [ ] `leads` table + `POST /v1/webhooks/cal` with signature check, including the page each booking came from
 
-**Done when:** connecting Google fills the tables overnight and they stay fresh hourly.
-
-## Phase 3 — CRM sync
+## Phase 2 — CRM sync
 
 - [ ] HubSpot OAuth (read-only CRM scopes)
 - [ ] `crm_companies`, `crm_contacts` (with first page seen), `crm_deals`
@@ -50,7 +51,7 @@ flowchart LR
 
 **Done when:** closed-won deals are in the database with the page each one started on.
 
-## Phase 4 — Join and score
+## Phase 3 — Join and score
 
 - [ ] Views joining queries → pages → deals by normalized URL
 - [ ] First play types: decaying page, content gap, competitor comparison page
@@ -60,14 +61,14 @@ flowchart LR
 
 **Done when:** a connected customer sees a ranked list of plays with a dollar figure on each.
 
-## Phase 5 — Agents
+## Phase 4 — Agents
 
 - [ ] Approve / dismiss plays
 - [ ] First agent: page refresh brief → draft, published only after approval
 - [ ] Every write logged in `agent_changes`; one-click revert
 - [ ] Write scopes requested per agent, only when switched on
 
-## Phase 6 — Learn
+## Phase 5 — Learn
 
 - [ ] `outcome:check` jobs at 3 and 6 weeks
 - [ ] Score accuracy per org, shown honestly in the dashboard

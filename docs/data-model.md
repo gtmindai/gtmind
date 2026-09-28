@@ -2,7 +2,7 @@
 
 All tables live in one PostgreSQL database. The schema is defined in [`backend/src/db/schema.js`](../backend/src/db/schema.js) and migrations are generated into `backend/drizzle/`.
 
-**Status:** tables marked **built** exist today (migration `0000_init`). Tables marked **planned** get added in the roadmap phase shown.
+**Status:** tables marked **built** exist today (migrations `0000_init`, `0001_google_sync`). Tables marked **planned** get added in the roadmap phase shown.
 
 ## Relationships
 
@@ -12,10 +12,12 @@ erDiagram
   users ||--o{ memberships : has
   users ||--o{ sessions : has
   organizations ||--o{ connections : owns
-  connections ||--o{ sync_runs : logs
+  connections ||--o{ google_sources : reaches
+  google_sources ||--o{ sync_runs : logs
 
-  connections ||--o{ gsc_query_daily : fills
-  connections ||--o{ ga4_page_daily : fills
+  google_sources ||--o{ gsc_page_daily : fills
+  google_sources ||--o{ gsc_query_daily : fills
+  google_sources ||--o{ ga4_landing_daily : fills
   connections ||--o{ crm_contacts : fills
   connections ||--o{ crm_deals : fills
   crm_contacts ||--o{ crm_deals : "linked to"
@@ -45,22 +47,51 @@ Every table except `users` and `sessions` carries `organization_id`, so one cust
 | `connections` | `organization_id`, `provider`, `external_account_id`, `scopes[]`, `access_token_enc`, `refresh_token_enc`, `status`, `last_synced_at` | Unique on (org, provider, account). Tokens are encrypted before insert |
 | `sync_runs` | `connection_id`, `kind`, `status`, `rows_written`, `error`, `started_at`, `finished_at` | One row per sync attempt; powers the "last synced" UI and debugging |
 
-## Source data — planned (phases 2–3)
+## Google sources — built
 
-Raw facts from each provider, stored at the grain the provider gives us. Primary keys are the natural keys, so re-syncing a day **upserts** instead of duplicating.
+| Table | Key columns | Notes |
+|---|---|---|
+| `google_sources` | `connection_id`, `kind` (`gsc_site` / `ga4_property`), `external_id`, `name`, `enabled`, `synced_through`, `backfilled_at`, `last_sync_at`, `last_error` | One Search Console site or GA4 property. Unique on (connection, kind, external id). `synced_through` is the resume point |
+| `sync_runs` | `source_id`, `range_start`, `range_end`, `status`, `rows_written`, `error` | One row per sync attempt |
+
+## Search and traffic data — built
+
+Stored at the grain Google provides, one row per day. Every row carries `organization_id` and `source_id`; deleting a source deletes its rows.
+
+| Table | Primary key | Metrics |
+|---|---|---|
+| `gsc_page_daily` | source, date, host, path | clicks, impressions, position |
+| `gsc_query_daily` | source, date, host, path, query | clicks, impressions, position |
+| `ga4_landing_daily` | source, date, host, path, channel_group, traffic_source, medium | sessions, engaged_sessions, total_users, new_users, key_events |
+
+- **CTR is never stored**; it's `clicks / impressions`, computed when read.
+- **Position is an impression-weighted average.** Averaging over days or pages must weight by impressions: `sum(position * impressions) / sum(impressions)`.
+- **`gsc_page_daily` totals are complete; `gsc_query_daily` is not**, because Google withholds anonymized queries from query-level data.
+- **`total_users` is not additive** across days or pages (the same person can appear in several rows). Sessions and key events are.
+- `path` is capped at 1,024 characters and `query` at 512, to keep primary keys inside Postgres index limits.
+
+### The join key
+
+Search Console reports full URLs, GA4 reports a host name plus landing page. Both become the same `(host, path)`:
+
+| Raw value | Stored host | Stored path |
+|---|---|---|
+| `https://www.gtmind.in/blog/seo-roi/?utm_source=x` | `gtmind.in` | `/blog/seo-roi` |
+| GA4 `www.gtmind.in` + `/blog/seo-roi` | `gtmind.in` | `/blog/seo-roi` |
+
+Rules: lowercase host, drop `www.` and default ports, drop query string and fragment, decode percent-encoding, collapse `//`, remove the trailing slash (except `/`). See [`backend/src/lib/url.js`](../backend/src/lib/url.js).
+
+## CRM data — planned (phase 2)
 
 | Table | Grain / primary key | Main columns |
 |---|---|---|
-| `gsc_query_daily` | org, site, date, page_url, query | clicks, impressions, ctr, position |
-| `ga4_page_daily` | org, property, date, landing_page, source, medium | sessions, engaged_sessions, conversions |
 | `crm_companies` | org, provider, external_id | name, domain |
-| `crm_contacts` | org, provider, external_id | email, company_id, first_page_url, created_at_source |
+| `crm_contacts` | org, provider, external_id | email, company_id, first_page_host, first_page_path, created_at_source |
 | `crm_deals` | org, provider, external_id | contact_id, amount, currency, stage, is_won, closed_at |
-| `pages` | org, url | title, first_seen, last_modified |
 
-`page_url`, `landing_page` and `first_page_url` are all stored **normalized** (lowercase host, no query or fragment, no trailing slash). That shared value is what joins search, traffic and revenue — see [system-design.md §4.2](system-design.md#42-the-sync--score-loop).
+A contact's first page is normalized with the same rules, so revenue joins straight onto `(host, path)`.
 
-## Plays and agents — planned (phases 4–5)
+## Plays and agents — planned (phases 3–5)
 
 | Table | Key columns | Notes |
 |---|---|---|
@@ -69,7 +100,7 @@ Raw facts from each provider, stored at the grain the provider gives us. Primary
 | `agent_changes` | `agent_run_id`, `target`, `before` (jsonb), `after` (jsonb), `reverted_at` | Every external write, so it can be rolled back |
 | `outcomes` | `play_id`, `metric`, `baseline`, `current`, `measured_at` | Filled 3–6 weeks after a play ships; feeds scoring accuracy |
 
-## Leads — planned (phase 1)
+## Leads — planned (optional)
 
 | Table | Key columns | Notes |
 |---|---|---|

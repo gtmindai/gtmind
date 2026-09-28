@@ -59,10 +59,10 @@ flowchart LR
 | Marketing site | React 19, Vite, Tailwind, prerendered | Public pages, blog, SEO. No backend calls needed. See [frontend.md](frontend.md). |
 | Dashboard *(planned)* | React SPA | Logged-in product: connections, plays, approvals, results |
 | API | Node + Express 5 | Auth, OAuth connect flows, reading data for the dashboard, approving plays, webhooks |
-| Worker *(planned)* | Node + pg-boss | Syncs, scoring, agent runs, outcome checks — anything slow or scheduled |
+| Worker | Node + pg-boss | Syncs, scoring, agent runs, outcome checks — anything slow or scheduled. Runs inside the API process today (`RUN_JOBS`); becomes its own service when load needs it |
 | Database | PostgreSQL | Source of truth for accounts, synced data, plays **and** the job queue |
 
-The API and worker are **the same codebase** with two entry points (`src/server.js`, `src/worker.js`). They share the schema, the database client and the integration code, but scale and crash independently — a 10-minute GA4 backfill can never make a dashboard request time out.
+The API and worker are **the same codebase**. Jobs run off the request path, so a long backfill never makes a request wait. Today both run in one Railway service to keep cost and setup low; splitting them later is a second service with `RUN_JOBS=true` and `RUN_JOBS=false` on the API, no code change.
 
 ## 3. Why these choices
 
@@ -102,7 +102,9 @@ The product's value is **joining** sources: *search query → page → session �
 
 ## 4. Key flows
 
-### 4.1 Connecting Google (Search Console + GA4)
+### 4.1 Signing in with Google (and connecting Search Console + GA4)
+
+Sign-in and connecting data are **one step**: the same Google consent grants identity and read-only Search Console and GA4 access. The user, organization, encrypted tokens and session are created in one transaction; then the API discovers every site and property and queues their backfills.
 
 ```mermaid
 sequenceDiagram
@@ -112,15 +114,17 @@ sequenceDiagram
   participant G as Google
   participant DB as Postgres
 
-  U->>D: Click "Connect Google"
-  D->>A: GET /v1/connections/google/start
+  U->>D: Click "Continue with Google"
+  D->>A: GET /v1/auth/google/start
   A-->>U: 302 to Google consent (state + PKCE)
   U->>G: Approve read-only scopes
-  G-->>A: GET /v1/connections/google/callback?code&state
+  G-->>A: GET /v1/auth/google/callback?code&state
   A->>A: Verify state
   A->>G: Exchange code for tokens
-  A->>DB: Insert connection (tokens encrypted) + enqueue initial sync, one transaction
-  A-->>D: 302 to /settings/connections
+  A->>DB: User + organization + connection (tokens encrypted) + session, one transaction
+  A->>G: List Search Console sites + GA4 properties
+  A->>DB: Save sources, enqueue a backfill per source
+  A-->>D: 302 with session cookie
 ```
 
 - Scopes are **read-only**: `webmasters.readonly`, `analytics.readonly`. This is the "read-only by default" promise on the website, enforced by Google itself.
@@ -130,10 +134,10 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-  CRON["Scheduler<br/>hourly per connection"] --> Q[(Job queue)]
+  CRON["Scheduler<br/>daily 05:00 UTC"] --> Q[(Job queue)]
   NEW["New connection"] --> Q
   Q --> S1["sync:gsc<br/>queries × pages × day"]
-  Q --> S2["sync:ga4<br/>landing pages × source × day"]
+  Q --> S2["sync:ga4<br/>landing pages × channel × day"]
   Q --> S3["sync:crm<br/>companies, contacts, deals"]
   S1 --> RAW[("Source tables<br/>upsert, idempotent")]
   S2 --> RAW
@@ -190,7 +194,7 @@ Google treats `analytics.readonly` as a **sensitive scope**. Before public launc
 | Marketing site | Vercel (root directory: `frontend`) | `www.gtmind.in` |
 | Dashboard *(planned)* | Vercel | `app.gtmind.in` |
 | API | Railway (or Render) | `api.gtmind.in` |
-| Worker | Railway, same repo, start command `node src/worker.js` | — |
+| Worker | Inside the API service today; later a second Railway service from the same repo | — |
 | PostgreSQL | Railway Postgres (or Neon) | private |
 
 **Why not run the API on Vercel too?** Vercel functions are short-lived and stateless. The worker needs a long-running process for backfills and a steady connection for the queue. Railway runs the API, the worker and Postgres side by side in one project, on one bill.
