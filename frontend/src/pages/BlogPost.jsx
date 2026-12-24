@@ -8,6 +8,7 @@ import Container from "../components/ui/Container";
 import { EYEBROW } from "../components/ui/typography";
 import { coverUrl, getLoadedBody, getPost, loadBody } from "../data/blog";
 import NotFound from "./NotFound";
+import { PATHS } from "../routes/paths";
 
 const COMPONENTS = {
   "seo-roi-calculator": SeoRoiCalculator,
@@ -70,13 +71,13 @@ function Breadcrumbs({ post }) {
     <nav aria-label="Breadcrumb" className="text-[13px] text-ink-subtle">
       <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <li>
-          <Link to="/" className="hover:text-ink">
+          <Link to={PATHS.home} className="hover:text-ink">
             Home
           </Link>
         </li>
         <li aria-hidden="true">/</li>
         <li>
-          <Link to="/blog" className="hover:text-ink">
+          <Link to={PATHS.blog} className="hover:text-ink">
             Blog
           </Link>
         </li>

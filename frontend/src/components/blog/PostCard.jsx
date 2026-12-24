@@ -2,11 +2,12 @@ import { Link } from "react-router-dom";
 import { coverUrl } from "../../data/blog";
 import { EYEBROW } from "../ui/typography";
 import PostMeta from "./PostMeta";
+import { blogPostPath } from "../../routes/paths";
 
 export default function PostCard({ post, featured = false, headingLevel: Heading = "h2" }) {
   return (
     <Link
-      to={`/blog/${post.slug}`}
+      to={blogPostPath(post.slug)}
       className={`group flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-surface transition duration-300 hover:-translate-y-0.5 hover:shadow-card ${
         featured ? "lg:grid lg:grid-cols-[1.2fr_1fr] lg:items-center" : ""
       }`}

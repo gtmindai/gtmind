@@ -2,7 +2,7 @@
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router-dom";
-import App from "./App.jsx";
+import AppRoutes from "./routes/AppRoutes.jsx";
 
 export { renderHead } from "./seo/head";
 export { allRoutes, getMeta } from "./seo/meta";
@@ -12,7 +12,7 @@ export function render(url) {
   return renderToString(
     <StrictMode>
       <StaticRouter location={url}>
-        <App />
+        <AppRoutes />
       </StaticRouter>
     </StrictMode>,
   );

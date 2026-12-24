@@ -1,4 +1,5 @@
 import { SITE } from "../config/site";
+import { PATHS } from "../routes/paths";
 
 export const NAV_LINKS = [
   { label: "How it works", href: "/#how" },
@@ -7,7 +8,7 @@ export const NAV_LINKS = [
   { label: "FAQ", href: "/#faq" },
 ];
 
-export const NAVBAR_LINKS = [...NAV_LINKS, { label: "Blog", href: "/blog" }];
+export const NAVBAR_LINKS = [...NAV_LINKS, { label: "Blog", href: PATHS.blog }];
 
 export const HERO_NOTES = ["Thirty minutes", "Read-only access", "No slides"];
 
@@ -209,17 +210,17 @@ export const FOOTER_COLUMNS = [
     links: [
       { label: "About", href: "#" },
       { label: "Careers", href: "#" },
-      { label: "Blog", to: "/blog" },
+      { label: "Blog", to: PATHS.blog },
       { label: "Contact", href: `mailto:${SITE.email}` },
     ],
   },
   {
     title: "Legal",
     links: [
-      { label: "Privacy policy", to: "/privacy" },
-      { label: "Terms of service", to: "/terms" },
-      { label: "Data handling", to: "/data-handling" },
-      { label: "Cookie settings", to: "/cookies" },
+      { label: "Privacy policy", to: PATHS.privacy },
+      { label: "Terms of service", to: PATHS.terms },
+      { label: "Data handling", to: PATHS.dataHandling },
+      { label: "Cookie settings", to: PATHS.cookies },
     ],
   },
 ];

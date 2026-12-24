@@ -1,6 +1,7 @@
 import Button from "../components/ui/Button";
 import Container from "../components/ui/Container";
 import { EYEBROW } from "../components/ui/typography";
+import { PATHS } from "../routes/paths";
 
 export default function NotFound() {
   return (
@@ -14,10 +15,10 @@ export default function NotFound() {
           The link may be old, or the address mistyped.
         </p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          <Button href="/" arrow>
+          <Button href={PATHS.home} arrow>
             Go to the homepage
           </Button>
-          <Button href="/blog" variant="line">
+          <Button href={PATHS.blog} variant="line">
             Read the blog
           </Button>
         </div>

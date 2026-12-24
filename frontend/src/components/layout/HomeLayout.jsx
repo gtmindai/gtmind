@@ -5,7 +5,7 @@ import { getMeta } from "../../seo/meta";
 import Footer from "./Footer";
 import Navbar from "./Navbar";
 
-export default function Layout() {
+export default function HomeLayout() {
   const { pathname } = useLocation();
   const firstRender = useRef(true);
 
