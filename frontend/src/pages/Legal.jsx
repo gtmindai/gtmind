@@ -41,8 +41,8 @@ function Block({ item }) {
   );
 }
 
-export default function Legal({ slug }) {
-  const page = LEGAL_PAGES.find((p) => p.slug === slug);
+export default function Legal({ path }) {
+  const page = LEGAL_PAGES.find((p) => p.path === path);
 
   return (
     <section className="pt-28 pb-20 sm:pt-36 lg:pt-40 lg:pb-28">
@@ -61,8 +61,8 @@ export default function Legal({ slug }) {
             <nav aria-label="Legal" className="flex flex-wrap gap-2 lg:sticky lg:top-28 lg:flex-col lg:gap-1">
               {LEGAL_PAGES.map((p) => (
                 <NavLink
-                  key={p.slug}
-                  to={`/${p.slug}`}
+                  key={p.path}
+                  to={p.path}
                   className={({ isActive }) =>
                     `rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200 lg:px-3.5 ${
                       isActive

@@ -19,7 +19,7 @@ npm run covers     # regenerate blog cover images
 ```mermaid
 flowchart LR
   MD["src/content/blog/*.md"] --> MP["scripts/markdown-plugin.js<br/>compiles Markdown at build"]
-  MP --> APP["React app<br/>src/App.jsx routes"]
+  MP --> APP["React app<br/>src/routes/AppRoutes.jsx"]
   APP --> CB["vite build<br/>browser bundle"]
   APP --> SB["vite build --ssr<br/>src/entry-server.jsx"]
   SB --> PR["scripts/prerender.js"]
@@ -50,7 +50,7 @@ frontend/
 └── src/
     ├── main.jsx              browser entry (hydrate or render)
     ├── entry-server.jsx      build-time entry for prerendering
-    ├── App.jsx               routes
+    ├── routes/               paths.js (every URL), AppRoutes.jsx (layout + child pages)
     ├── index.css             Tailwind + design tokens (@theme) + blog prose styles
     ├── config/site.js        name, domain, email, Cal.com link
     ├── data/                 page content: home, blog index, legal
@@ -59,7 +59,7 @@ frontend/
     ├── pages/                Home, Blog, BlogPost, Legal, NotFound
     ├── components/
     │   ├── ui/               Button, Container, Reveal, typography…
-    │   ├── layout/           Navbar, Footer, Layout
+    │   ├── layout/           Navbar, Footer, HomeLayout
     │   ├── home/             homepage sections
     │   └── blog/             blog cards, meta, calculator
     ├── hooks/useInView.js
@@ -76,7 +76,7 @@ frontend/
 | `/privacy`, `/terms`, `/data-handling`, `/cookies` | Legal | `pages/Legal.jsx` + `data/legal.js` |
 | anything else | 404 | `pages/NotFound.jsx` |
 
-New blog posts and legal pages are picked up automatically. A **new kind of page** needs adding in `App.jsx` **and** in `allRoutes()` / `getMeta()` in `src/seo/meta.js`, so it gets prerendered, gets its own meta tags and appears in the sitemap.
+URLs are defined once in `src/routes/paths.js`. New blog posts are picked up automatically; a new legal page needs a path there, an entry in `data/legal.js` and a route in `src/routes/AppRoutes.jsx`. A **new kind of page** needs a path, plus adding in `src/routes/AppRoutes.jsx` **and** in `allRoutes()` / `getMeta()` in `src/seo/meta.js`, so it gets prerendered, gets its own meta tags and appears in the sitemap.
 
 ## Styling
 

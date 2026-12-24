@@ -1,4 +1,5 @@
 import { SITE } from "../config/site";
+import { PATHS } from "../routes/paths";
 
 // Body items: a string is a paragraph, { list: [...] } is a bulleted list.
 // Any occurrence of SITE.email in a string is rendered as a mailto link.
@@ -7,7 +8,7 @@ export const LEGAL_UPDATED = "28 September 2026";
 
 export const LEGAL_PAGES = [
   {
-    slug: "privacy",
+    path: PATHS.privacy,
     label: "Privacy policy",
     title: "Privacy policy",
     lede: `How ${SITE.name} collects, uses and protects personal information — on this website and inside the product.`,
@@ -75,7 +76,7 @@ export const LEGAL_PAGES = [
     ],
   },
   {
-    slug: "terms",
+    path: PATHS.terms,
     label: "Terms of service",
     title: "Terms of service",
     lede: `The terms that apply when you use ${SITE.domain} and the ${SITE.name} product.`,
@@ -144,7 +145,7 @@ export const LEGAL_PAGES = [
     ],
   },
   {
-    slug: "data-handling",
+    path: PATHS.dataHandling,
     label: "Data handling",
     title: "Data handling",
     lede: "What the brain reads, what it writes, and how your data is protected along the way.",
@@ -207,7 +208,7 @@ export const LEGAL_PAGES = [
     ],
   },
   {
-    slug: "cookies",
+    path: PATHS.cookies,
     label: "Cookie settings",
     title: "Cookie settings",
     lede: `What ${SITE.domain} stores in your browser, and what it doesn’t.`,

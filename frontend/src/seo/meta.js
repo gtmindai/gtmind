@@ -1,6 +1,7 @@
 import { SITE } from "../config/site";
 import { BLOG, coverUrl, getLoadedBody, getPost, POSTS } from "../data/blog";
 import { LEGAL_PAGES } from "../data/legal";
+import { blogPostPath, PATHS } from "../routes/paths";
 
 // One source of truth for every route's <head>. The prerender script writes
 // it into static HTML; the client re-applies it on navigation (see head.js).
@@ -51,7 +52,7 @@ function postMeta(post) {
   // in-browser navigation it may still be loading, which only drops FAQPage
   // from the live DOM's JSON-LD, never from the HTML crawlers are served.
   const faq = getLoadedBody(post.slug)?.faq ?? [];
-  const path = `/blog/${post.slug}`;
+  const path = blogPostPath(post.slug);
   const image = { url: coverUrl(post.slug), alt: post.coverAlt };
 
   return {
@@ -91,8 +92,8 @@ function postMeta(post) {
           ]
         : []),
       breadcrumbs([
-        ["Home", "/"],
-        ["Blog", "/blog"],
+        ["Home", PATHS.home],
+        ["Blog", PATHS.blog],
         [post.h1, path],
       ]),
       ORGANIZATION,
@@ -103,7 +104,7 @@ function postMeta(post) {
 export function getMeta(pathname) {
   const path = pathname.replace(/\/+$/, "") || "/";
 
-  if (path === "/") {
+  if (path === PATHS.home) {
     return {
       title: HOME_TITLE,
       description: HOME_DESCRIPTION,
@@ -114,7 +115,7 @@ export function getMeta(pathname) {
     };
   }
 
-  if (path === "/blog") {
+  if (path === PATHS.blog) {
     return {
       title: BLOG.title,
       description: BLOG.description,
@@ -132,13 +133,13 @@ export function getMeta(pathname) {
           blogPost: POSTS.map((post) => ({
             "@type": "BlogPosting",
             headline: post.h1,
-            url: abs(`/blog/${post.slug}`),
+            url: abs(blogPostPath(post.slug)),
             datePublished: post.published,
           })),
         },
         breadcrumbs([
-          ["Home", "/"],
-          ["Blog", "/blog"],
+          ["Home", PATHS.home],
+          ["Blog", PATHS.blog],
         ]),
         ORGANIZATION,
       ],
@@ -149,7 +150,7 @@ export function getMeta(pathname) {
   const post = blogSlug && getPost(blogSlug);
   if (post) return postMeta(post);
 
-  const legal = LEGAL_PAGES.find((page) => `/${page.slug}` === path);
+  const legal = LEGAL_PAGES.find((page) => page.path === path);
   if (legal) {
     return {
       title: `${legal.title} · ${SITE.name}`,
@@ -176,9 +177,9 @@ export function getMeta(pathname) {
 export function allRoutes() {
   const latestPost = POSTS.reduce((latest, post) => (post.updated > latest ? post.updated : latest), SITE_UPDATED);
   return [
-    { path: "/", lastmod: SITE_UPDATED },
-    { path: "/blog", lastmod: latestPost },
-    ...POSTS.map((post) => ({ path: `/blog/${post.slug}`, lastmod: post.updated })),
-    ...LEGAL_PAGES.map((page) => ({ path: `/${page.slug}`, lastmod: SITE_UPDATED })),
+    { path: PATHS.home, lastmod: SITE_UPDATED },
+    { path: PATHS.blog, lastmod: latestPost },
+    ...POSTS.map((post) => ({ path: blogPostPath(post.slug), lastmod: post.updated })),
+    ...LEGAL_PAGES.map((page) => ({ path: page.path, lastmod: SITE_UPDATED })),
   ];
 }
